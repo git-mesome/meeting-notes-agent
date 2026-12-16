@@ -388,7 +388,16 @@ def test_app_uses_company_hosts_and_spelling(tmp_path, monkeypatch):
     with TestClient(create_app(data_dir=tmp_path / "jobs", process=fake_process, tracker=None), base_url="http://meet.example") as client:
         assert client.get("/api/jobs").status_code == 200
         assert client.get("/api/jobs", headers={"Host": "127.0.0.1"}).status_code == 400
+        assert "frame-ancestors 'none'" in client.get("/api/jobs").headers["content-security-policy"]
     assert fix_spelling("엔진엑스와 에이아이") == "nginx와 AI"
+
+
+def test_only_listed_sites_can_embed_app(tmp_path, monkeypatch):
+    (tmp_path / "company.toml").write_text('[server]\nframe_ancestors = ["http://portal.example:3001"]\n', encoding="utf-8")
+    monkeypatch.setattr(settings, "current", lambda: Company(tmp_path))
+    with TestClient(create_app(data_dir=tmp_path / "jobs", process=fake_process, tracker=None), base_url="http://127.0.0.1") as client:
+        policy = client.get("/api/jobs").headers["content-security-policy"]
+    assert "frame-ancestors http://portal.example:3001;" in policy
 
 
 def test_example_tracker_is_loaded_from_company_folder(tmp_path):

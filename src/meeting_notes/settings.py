@@ -55,6 +55,11 @@ class Company:
         return hosts + [host] if host and host not in hosts else hosts
 
     @property
+    def frame_ancestors(self):
+        """이 앱을 iframe으로 띄워도 되는 사이트. 비우면 아무 사이트도 띄우지 못한다."""
+        return list(self.config.get("server", {}).get("frame_ancestors", []))
+
+    @property
     def spelling(self):
         return {**DEFAULT_SPELLING, **self.config.get("spelling", {})}
 

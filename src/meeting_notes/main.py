@@ -107,7 +107,7 @@ def create_app(
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.services = services
-    middleware.install(app, auth, company.allowed_hosts, upload_keys)
+    middleware.install(app, auth, company.allowed_hosts, upload_keys, company.frame_ancestors)
 
     @app.exception_handler(AppError)
     async def app_error(_request, error):

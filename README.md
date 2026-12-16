@@ -103,6 +103,7 @@ company/
 | 키 | 기본값 | 설명 |
 |---|---|---|
 | `server.allowed_hosts` | `["127.0.0.1", "localhost", "*.ts.net"]` | 허용할 Host 헤더 |
+| `server.frame_ancestors` | `[]` | 이 앱을 iframe으로 띄워도 되는 사이트. 예: 서비스를 iframe으로 여는 사내 포털 `["http://portal.example:3001"]`. 비우면 아무 사이트도 띄우지 못한다. |
 | `auth.*` | 없음 | 사내 SSO 로그인(아래 "로그인") |
 | `spelling` | `"에이아이" = "AI"` | 항상 바꿀 표기. 적은 규칙이 기본값에 더해진다. |
 | `tracker.module` | 없음 | 어댑터 파일 이름(`.py` 제외). `[tracker]`가 없으면 이슈 등록을 끈다. |

@@ -16,16 +16,19 @@ UPLOAD_PATHS = ("/api/jobs", "/api/jobs/latest/recordings")
 # 단축어는 응답 본문을 그대로 보여 주므로 무엇을 하면 되는지 적는다.
 UPLOAD_KEY_NEEDED = "업로드 키가 없거나 맞지 않아요. 회의록 사이트의 '아이폰 단축어' 화면에서 키를 받아 단축어에 넣어 주세요."
 
-SECURITY_HEADERS = {
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self'; media-src 'self'; "
-        "style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
-        "font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; "
-        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-    ),
-}
+def security_headers(frame_ancestors=()):
+    """frame_ancestors에 적은 사이트(예: 서비스를 iframe으로 띄우는 사내 포털)만 이 앱을 iframe으로 띄울 수 있다."""
+    ancestors = " ".join(frame_ancestors) or "'none'"
+    return {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": (
+            "default-src 'self'; script-src 'self'; media-src 'self'; "
+            "style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
+            "font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; "
+            f"frame-ancestors {ancestors}; base-uri 'none'; form-action 'self'"
+        ),
+    }
 
 
 def is_public(path):
@@ -40,9 +43,10 @@ def key_user(request, keys):
     return keys.user(key.strip()) if scheme.lower() == "bearer" else None
 
 
-def install(app, auth, allowed_hosts, keys):
+def install(app, auth, allowed_hosts, keys, frame_ancestors=()):
     """허용한 Host만 받고, 다른 사이트의 쓰기 요청과 로그인하지 않은 요청을 막고, 보안 헤더를 붙인다."""
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+    headers = security_headers(frame_ancestors)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -62,7 +66,7 @@ def install(app, auth, allowed_hosts, keys):
         else:
             request.state.user = user
             response = await call_next(request)
-        response.headers.update(SECURITY_HEADERS)
+        response.headers.update(headers)
         if path.startswith("/api/") or path == "/":
             response.headers["Cache-Control"] = "no-store"
         elif path.startswith("/static/") or path == "/sw.js":
