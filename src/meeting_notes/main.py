@@ -72,21 +72,24 @@ def create_app(
     tracker="company",
     draft=default_draft,
     auth="company",
+    slack="company",
 ):
     """process, transcribe, answer, draft는 녹음 처리와 Claude 호출을 맡는다. 테스트에서는 가짜를 넘긴다.
 
-    tracker와 auth를 "company"로 두면 회사 폴더의 설정으로 만든다.
+    tracker, auth, slack을 "company"로 두면 회사 폴더의 설정으로 만든다.
     """
     company = settings.current()
     tracker = company.tracker() if tracker == "company" else tracker
     auth = company.auth(data_dir) if auth == "company" else auth
+    users = UserBook(data_dir)
+    slack = company.slack(users) if slack == "company" else slack
 
     store = JobStore(data_dir)
     voices = VoiceBook(data_dir)
     memory = MemoryBook(data_dir)
     push_center = PushCenter(data_dir, send=push_send)
     upload_keys = UploadKeys(data_dir)
-    worker = Worker(store, process, voices, push_center, transcribe)
+    worker = Worker(store, process, voices, push_center, transcribe, slack)
     job_service = JobService(store, worker, voices, answer, issue_links=link_issues(tracker), memory=memory)
     services = Services(
         jobs=job_service,
@@ -95,7 +98,7 @@ def create_app(
         memory=memory,
         push=push_center,
         auth=auth,
-        users=UserBook(data_dir),
+        users=users,
         upload_keys=upload_keys,
     )
 

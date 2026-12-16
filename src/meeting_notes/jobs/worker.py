@@ -24,14 +24,18 @@ class JobCanceled(Exception):
 
 
 class Worker(threading.Thread):
-    def __init__(self, store, process, voices, push, transcribe=None):
-        """process는 녹음 하나를 처리하고, transcribe는 나중에 더 올린 녹음만 전사한다(pipeline/recordings.py)."""
+    def __init__(self, store, process, voices, push, transcribe=None, slack=None):
+        """process는 녹음 하나를 처리하고, transcribe는 나중에 더 올린 녹음만 전사한다(pipeline/recordings.py).
+
+        slack을 주면 웹 푸시와 함께 올린 사람에게 슬랙 DM으로도 알린다(notifications/slack.py).
+        """
         super().__init__(daemon=True)
         self.store = store
         self.process = process
         self.transcribe = transcribe
         self.voices = voices
         self.push = push
+        self.slack = slack
         self.queue = queue.Queue()
         self.lock = threading.Lock()
         self.current_job = None
@@ -151,6 +155,11 @@ class Worker(threading.Thread):
             self.push.notify(title, body, f"/#/jobs/{job_id}")
         except Exception as error:
             logger.warning("알림을 보내지 못했다: %s", type(error).__name__)
+        if self.slack:
+            try:
+                self.slack.notify(self.store.read(job_id), title)
+            except Exception as error:
+                logger.warning("슬랙 알림을 보내지 못했다: %s %s", type(error).__name__, error)
 
     def cancel(self, job_id):
         with self.lock:

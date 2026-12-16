@@ -8,6 +8,7 @@ company.toml:
     role_claim = "role"                       # 역할이 들어 있는 클레임 이름
     allowed_roles = []                        # 비우면 로그인한 사람 모두 들어온다
     admin_subs = []                           # 모든 회의를 고치고 지우는 사람의 sub(jobs/access.py)
+    slack_claim = ""                          # 슬랙 멤버 ID가 든 클레임 이름. 슬랙 완료 알림에 쓴다(notifications/slack.py).
     session_hours = 168
 
 앱 주소는 컴퓨터마다 다르므로 .env의 PUBLIC_URL(예: http://meeting.example:8000)로 정한다. SSO에 등록할
@@ -57,6 +58,7 @@ class OIDC:
         self.base_url = settings["base_url"].rstrip("/")
         self.role_claim = settings.get("role_claim", "role")
         self.allowed_roles = settings.get("allowed_roles") or []
+        self.slack_claim = settings.get("slack_claim", "")
         # 모든 회의를 고치고 지우는 사람(jobs/access.py). SSO의 sub로 적는다.
         self.admins = frozenset(str(sub) for sub in settings.get("admin_subs") or [])
         self.session_seconds = int(settings.get("session_hours", 168)) * 3600
@@ -108,6 +110,7 @@ class OIDC:
             "username": claims.get("preferred_username", ""),
             "email": claims.get("email", ""),
             "role": claims.get(self.role_claim, ""),
+            "slack": claims.get(self.slack_claim, "") if self.slack_claim else "",
         }
         if self.allowed_roles and user["role"] not in self.allowed_roles:
             raise AuthError("이 회의록을 쓸 수 있는 사용자가 아니에요. 관리자에게 문의해 주세요.", 403)

@@ -27,6 +27,11 @@ class UserBook:
             users = self._load()
             entry = users.get(str(user["sub"]), {"first_login": stamp})
             entry.update(name=user["name"], last_login=stamp)
+            # 완료 알림을 보낼 슬랙 멤버 ID(notifications/slack.py). SSO가 알려 주지 않으면 지운다.
+            if user.get("slack"):
+                entry["slack"] = user["slack"]
+            else:
+                entry.pop("slack", None)
             users[str(user["sub"])] = entry
             write_private(self.path, json.dumps(users, ensure_ascii=False))
 
@@ -34,6 +39,11 @@ class UserBook:
         with self.lock:
             entry = self._load().get(str(sub))
         return {"sub": str(sub), "name": entry["name"]} if entry else None
+
+    def slack_id(self, sub):
+        with self.lock:
+            entry = self._load().get(str(sub))
+        return entry.get("slack") if entry else None
 
     def list(self):
         with self.lock:

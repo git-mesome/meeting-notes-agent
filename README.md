@@ -83,6 +83,7 @@ http://127.0.0.1:8000 을 연다. 첫 녹음을 처리할 때 전사와 화자 �
 | `PUBLIC_URL` | 로그인할 때 | 이 앱의 바깥 주소. 예: `http://meeting.example:8000`. 있으면 그 호스트를 접속 허용 주소에 더한다. |
 | SSO client secret | 로그인할 때 | `[auth]`의 `client_secret_env`가 가리키는 변수 |
 | 트래커 토큰 | 어댑터에 따라 | `company.toml`의 `[tracker]`에서 어댑터가 읽을 변수 이름을 정한다. 예: `JIRA_TOKEN` |
+| `SLACK_BOT_TOKEN` | 슬랙 알림을 쓸 때 | `chat:write` 권한이 있는 슬랙 봇 토큰. 변수 이름은 `[slack]`의 `token_env`로 바꾼다. |
 
 ### 회사 폴더
 
@@ -105,6 +106,7 @@ company/
 | `server.allowed_hosts` | `["127.0.0.1", "localhost", "*.ts.net"]` | 허용할 Host 헤더 |
 | `server.frame_ancestors` | `[]` | 이 앱을 iframe으로 띄워도 되는 사이트. 예: 서비스를 iframe으로 여는 사내 포털 `["http://portal.example:3001"]`. 비우면 아무 사이트도 띄우지 못한다. |
 | `auth.*` | 없음 | 사내 SSO 로그인(아래 "로그인") |
+| `slack.token_env` | `"SLACK_BOT_TOKEN"` | 슬랙 완료 알림(아래 "로그인")에 쓸 봇 토큰의 환경 변수 이름. `[slack]`이 없으면 보내지 않는다. |
 | `spelling` | `"에이아이" = "AI"` | 항상 바꿀 표기. 적은 규칙이 기본값에 더해진다. |
 | `tracker.module` | 없음 | 어댑터 파일 이름(`.py` 제외). `[tracker]`가 없으면 이슈 등록을 끈다. |
 | `tracker.*` | | 나머지 값은 어댑터의 `create(settings)`에 그대로 넘어간다. |
@@ -145,6 +147,7 @@ client_secret_env = "SSO_CLIENT_SECRET"
 role_claim = "role"
 allowed_roles = []                         # 비우면 로그인한 사람 모두
 admin_subs = []                            # 모든 회의를 고치고 지우는 사람의 sub. 내 sub는 로그인 뒤 /api/me에서 본다.
+slack_claim = ""                           # 슬랙 멤버 ID가 든 ID 토큰 클레임. 슬랙 완료 알림에 쓴다.
 ```
 
 - SSO에 앱을 등록할 때 redirect URI는 `<PUBLIC_URL>/auth/callback`, 로그아웃 뒤 이동 주소는 `<PUBLIC_URL>/`이다.
@@ -171,6 +174,20 @@ admin_subs = []                            # 모든 회의를 고치고 지우�
 - 키로는 녹음 올리기(`POST /api/jobs`)와 마지막 회의에 이어 올리기(`POST /api/jobs/latest/recordings`)만 할 수 있고, 회의를 보거나 고칠 수는 없다.
 - 한 사람에 키는 하나다. 새로 받으면 이전 키는 쓸 수 없고, 지우면 그 키를 넣은 단축어로는 올릴 수 없다.
 - 키 원문은 받을 때 한 번만 보여 준다. 서버에는 SHA-256 값만 `jobs/upload-keys.json`에 남긴다.
+
+로그인을 켠 서버에서는 회의록이 완성되거나 처리에 실패했을 때 올린 사람에게 슬랙 DM으로 회의 제목과 링크를 보낸다(`notifications/slack.py`). 웹 푸시는 HTTPS에서만 되므로, HTTP로 연 서버에서는 이 알림을 쓴다.
+
+```toml
+[auth]
+slack_claim = "slack_user_id"     # SSO가 ID 토큰에 슬랙 멤버 ID를 담는 클레임
+
+[slack]
+token_env = "SLACK_BOT_TOKEN"     # .env에 둔 봇 토큰(chat:write)
+```
+
+- 슬랙 멤버 ID는 로그인할 때 `jobs/users.json`에 적어 둔다. 설정을 켠 뒤에는 한 번 다시 로그인해야 받는다.
+- 올린 사람이 없는 회의(로그인을 켜기 전에 올린 회의)와 SSO가 슬랙 ID를 주지 않는 사람에게는 보내지 않는다.
+- 처리하는 동안 녹음을 더 올렸으면 이어서 처리하고, 다 끝났을 때 한 번만 보낸다.
 
 ### 핸드폰에서 접속
 
@@ -410,7 +427,7 @@ i7-1360P, `large-v3` int8, 8스레드 기준으로 음성 길이의 2.2~2.7배�
 
 ## 한계
 
-- 이름·표기와 완료 알림은 아직 사람별로 나뉘지 않고 서버 전체에 하나다.
+- 이름·표기와 웹 푸시 완료 알림은 아직 사람별로 나뉘지 않고 서버 전체에 하나다. 슬랙 알림은 올린 사람에게만 간다.
 - CPU로 처리해 녹음 길이보다 두 배 이상 오래 걸리고, 그동안 노트북이 켜져 있어야 한다.
 - 마이크 하나로 녹음하므로 짧게 끼어든 말은 다른 화자의 발언에 섞일 수 있다.
 - 회의록을 만든 뒤 더 올린 녹음은 목소리로 앞 녹음의 화자와 짝지으므로, 같은 사람이 다른 화자로 나뉠 수 있다. 녹음이 나뉜 것을 알면 처음부터 함께 올리는 편이 정확하다.

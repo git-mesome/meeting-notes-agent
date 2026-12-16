@@ -4,7 +4,7 @@
 커밋하지 않는다. 구조와 설정 항목은 company.example/을 본다.
 
     company/
-      company.toml   접속 허용 주소, 로그인(SSO), 표기 규칙, 이슈 트래커 설정
+      company.toml   접속 허용 주소, 로그인(SSO), 슬랙 알림, 표기 규칙, 이슈 트래커 설정
       knowledge/     회의록을 쓸 때 참고할 배경 지식(meeting_context.md)과 용어 사전(terms.json)
       glossary.txt   전사할 때 알려 줄 기술 용어
       <어댑터>.py    이슈 트래커 어댑터(meeting_notes.issues.Tracker를 상속한다)
@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from meeting_notes.auth import OIDC
+from meeting_notes.notifications.slack import SlackNotifier
 from meeting_notes.issues import load_tracker
 
 # 프로젝트 폴더의 company/. 이 파일은 src/meeting_notes/ 안에 있다.
@@ -72,6 +73,14 @@ class Company:
         if not settings or not self.public_url:
             return None
         return OIDC({**settings, "base_url": self.public_url}, key_dir)
+
+    def slack(self, users):
+        """[slack]과 봇 토큰, PUBLIC_URL이 있으면 처리가 끝났을 때 올린 사람에게 슬랙 DM을 보낸다."""
+        settings = self.config.get("slack")
+        token = os.environ.get(settings.get("token_env", "SLACK_BOT_TOKEN")) if settings else None
+        if not token or not self.public_url:
+            return None
+        return SlackNotifier(token, users, self.public_url)
 
     def tracker(self):
         """[tracker]에 적은 어댑터로 이슈 트래커를 만든다. 설정이 없으면 None."""

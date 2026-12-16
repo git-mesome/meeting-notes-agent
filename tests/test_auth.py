@@ -10,7 +10,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from meeting_notes.auth import OIDC, Signer, oidc as auth_module, safe_next
+from meeting_notes.auth import OIDC, Signer, UserBook, oidc as auth_module, safe_next
 from meeting_notes.main import create_app
 from meeting_notes.settings import Company
 
@@ -165,6 +165,18 @@ def test_callback_rejects_wrong_state(tmp_path, sso):
         client.get("/auth/login", follow_redirects=False)
         response = client.get("/auth/callback", params={"code": "abc", "state": "가짜"}, follow_redirects=False)
         assert response.status_code == 400 and sso.token_requests == []
+
+
+def test_login_keeps_slack_id_for_notifications(tmp_path, sso):
+    sso.claims["chat:slack_id"] = "U123"
+    with make(tmp_path, {**SETTINGS, "slack_claim": "chat:slack_id"}) as client:
+        log_in(client, sso)
+    assert UserBook(tmp_path).slack_id("u1") == "U123"
+    sso.claims.pop("nonce")
+    with make(tmp_path) as client:
+        _, callback = log_in(client, sso)
+    assert callback.status_code == 303
+    assert UserBook(tmp_path).slack_id("u1") is None
 
 
 def test_roles_can_be_limited(tmp_path, sso):

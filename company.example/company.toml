@@ -13,6 +13,11 @@ allowed_hosts = ["127.0.0.1", "localhost", "*.ts.net"]
 # client_secret_env = "SSO_CLIENT_SECRET"   # secret은 .env에 둔다
 # role_claim = "role"
 # allowed_roles = []                         # 비우면 로그인한 사람 모두
+# slack_claim = "slack_user_id"              # 슬랙 멤버 ID가 든 클레임. 아래 [slack]과 함께 쓴다.
+
+# 회의록이 완성되면 올린 사람에게 슬랙 DM으로 알린다. 로그인을 켠 서버에서만 보낸다.
+# [slack]
+# token_env = "SLACK_BOT_TOKEN"              # chat:write 권한이 있는 봇 토큰은 .env에 둔다
 
 [spelling]
 # 전사문, 회의록, 질문 답변, 이슈 초안에서 항상 바꿀 표기. "에이아이" → "AI"는 기본으로 들어 있다.
