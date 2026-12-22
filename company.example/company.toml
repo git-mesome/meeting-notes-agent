@@ -16,11 +16,11 @@ allowed_hosts = ["127.0.0.1", "localhost", "*.ts.net"]
 # slack_claim = "slack_user_id"              # 슬랙 멤버 ID가 든 클레임. 아래 [slack]과 함께 쓴다.
 
 # 회의록이 완성되면 올린 사람에게 슬랙 DM으로 알린다. 로그인을 켠 서버에서만 보낸다.
-# 앱 토큰까지 있으면 슬랙 앱 대화방으로 보낸 녹음을 받아 회의를 만든다(README의 "슬랙으로 녹음 받기").
+# 앱 토큰까지 있으면 봇을 초대한 채널과 봇 대화방에 올린 녹음을 받아 회의를 만든다(README의 "슬랙으로 녹음 받기").
 # [slack]
-# token_env = "SLACK_BOT_TOKEN"              # 봇 토큰(chat:write, 녹음을 받으면 im:history와 files:read도)은 .env에 둔다
+# token_env = "SLACK_BOT_TOKEN"              # 봇 토큰(chat:write, 녹음을 받으면 files:read와 im·groups·channels:history도)은 .env에 둔다
 # app_token_env = "SLACK_APP_TOKEN"          # Socket Mode 앱 토큰(connections:write). 서버의 .env에만 둔다
-# app_name = "회의록 생성기"                  # 첫 화면 안내에 적는 슬랙 앱 이름
+# upload_to = "#회의록-올리기 채널"          # 녹음을 보낼 곳. 첫 화면과 봇 안내에 적는다
 
 [spelling]
 # 전사문, 회의록, 질문 답변, 이슈 초안에서 항상 바꿀 표기. "에이아이" → "AI"는 기본으로 들어 있다.

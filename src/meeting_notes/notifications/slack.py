@@ -10,11 +10,14 @@ import urllib.request
 POST_MESSAGE = "https://slack.com/api/chat.postMessage"
 
 
-def default_send(token, channel, text):
-    """슬랙은 보내지 못해도 200으로 답하므로 본문의 ok를 본다."""
+def default_send(token, channel, text, thread_ts=None):
+    """슬랙은 보내지 못해도 200으로 답하므로 본문의 ok를 본다. thread_ts를 주면 그 메시지의 스레드에 단다."""
+    message = {"channel": channel, "text": text, "unfurl_links": False}
+    if thread_ts:
+        message["thread_ts"] = thread_ts
     request = urllib.request.Request(
         POST_MESSAGE,
-        data=json.dumps({"channel": channel, "text": text, "unfurl_links": False}).encode(),
+        data=json.dumps(message).encode(),
         headers={"Content-Type": "application/json; charset=utf-8", "Authorization": f"Bearer {token}"},
         method="POST",
     )

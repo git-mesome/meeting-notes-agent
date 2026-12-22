@@ -109,7 +109,7 @@ company/
 | `auth.*` | 없음 | 사내 SSO 로그인(아래 "로그인") |
 | `slack.token_env` | `"SLACK_BOT_TOKEN"` | 슬랙 완료 알림(아래 "로그인")에 쓸 봇 토큰의 환경 변수 이름. `[slack]`이 없으면 보내지 않는다. |
 | `slack.app_token_env` | `"SLACK_APP_TOKEN"` | 슬랙으로 녹음을 받을 때(아래 "슬랙으로 녹음 받기") 쓸 앱 토큰의 환경 변수 이름 |
-| `slack.app_name` | `"회의록 생성기"` | 첫 화면 안내에 적는 슬랙 앱 이름. 공유할 때 슬랙에서 이 이름을 찾는다. |
+| `slack.upload_to` | `"회의록 앱을 초대한 채널"` | 슬랙에서 녹음을 보낼 곳. 첫 화면과 봇 안내에 "공유 버튼 → 슬랙 → {이곳}에 보내면"으로 적는다. 예: `"#회의록-올리기 채널"` |
 | `spelling` | `"에이아이" = "AI"` | 항상 바꿀 표기. 적은 규칙이 기본값에 더해진다. |
 | `tracker.module` | 없음 | 어댑터 파일 이름(`.py` 제외). `[tracker]`가 없으면 이슈 등록을 끈다. |
 | `tracker.*` | | 나머지 값은 어댑터의 `create(settings)`에 그대로 넘어간다. |
@@ -195,20 +195,25 @@ token_env = "SLACK_BOT_TOKEN"     # .env에 둔 봇 토큰(chat:write)
 
 #### 슬랙으로 녹음 받기
 
-아이폰 음성 메모는 파일 선택 창에 나오지 않아 '파일에 저장'을 한 번 거쳐야 웹에서 고를 수 있다. 이 수고를 덜려고 슬랙 앱 대화방으로 보낸 녹음도 받는다(`slack_intake.py`). 음성 메모에서 녹음을 열고 공유 버튼 → 슬랙 → 회의록 앱을 골라 보내면 보낸 사람이 올린 회의가 되고, 회의록이 다 되면 같은 대화방으로 알린다.
+아이폰 음성 메모는 파일 선택 창에 나오지 않아 '파일에 저장'을 한 번 거쳐야 웹에서 고를 수 있다. 이 수고를 덜려고 슬랙에 올린 녹음도 받는다(`slack_intake.py`). 음성 메모에서 녹음을 열고 공유 버튼 → 슬랙 → 녹음 받는 채널로 보내면 보낸 사람이 올린 회의가 되고, 회의록이 다 되면 올린 사람에게 봇 대화방으로 알린다.
+
+아이폰 슬랙의 공유 화면은 앱 대화방을 받는 곳으로 고르지 못하므로, 녹음 받을 채널을 만들고 회의록 앱을 초대한다. 컴퓨터에서는 봇 대화방으로 보내도 된다.
 
 - 서버가 Socket Mode로 슬랙에 먼저 연결해 이벤트를 받는다. 슬랙이 서버로 들어올 주소가 없어도 된다.
 - 보낸 사람은 로그인할 때 적어 둔 슬랙 멤버 ID로 찾는다. 사이트에 로그인한 적이 없거나 슬랙 ID를 받기 전에 로그인한 사람에게는 다시 로그인하라고 답하고 받지 않는다.
 - 메시지 하나에 녹음을 여럿 담으면 담은 순서대로 이어 회의 하나로 만든다. 양식은 일반 회의다.
-- 봇 대화방에서 사람이 보낸 메시지만 본다. 채널에 올린 파일은 받지 않는다.
+- 봇을 초대한 채널과 봇 대화방에서 사람이 보낸 메시지만 본다. 채널에서는 녹음이 든 메시지에만 스레드로 답하고, 대화와 다른 파일에는 반응하지 않는다.
+- 채널에 올린 녹음은 채널 사람들이 들을 수 있다. 팀원만 들어간 비공개 채널을 쓴다.
 - 슬랙은 연결이 여럿이면 이벤트를 나눠 보내므로 앱 토큰은 서버의 `.env`에만 둔다.
 
 슬랙 앱 설정(api.slack.com/apps):
 
 1. Socket Mode를 켜고 `connections:write` 권한으로 앱 토큰(`xapp-`)을 만들어 서버 `.env`의 `SLACK_APP_TOKEN`에 넣는다.
-2. OAuth & Permissions의 Bot Token Scopes에 `im:history`(봇 대화방 메시지 받기)와 `files:read`(녹음 내려받기)를 더하고 앱을 다시 설치한다.
-3. Event Subscriptions를 켜고 Subscribe to bot events에 `message.im`을 넣는다.
+2. OAuth & Permissions의 Bot Token Scopes에 `files:read`(녹음 내려받기), `im:history`(봇 대화방), `groups:history`(비공개 채널), `channels:history`(공개 채널)를 더한다.
+3. Event Subscriptions를 켜고 Subscribe to bot events에 `message.im`, `message.groups`, `message.channels`를 넣는다.
 4. App Home에서 Messages Tab을 켜고 "Allow users to send Slash commands and messages from the messages tab"을 고른다.
+5. Install App 메뉴에서 앱을 다시 설치한다. 노란 띠의 "reinstall your app" 링크는 redirect_uri 오류가 날 수 있다.
+6. 녹음 받을 채널을 만들고 채널에서 `/invite @<봇 이름>`으로 봇을 초대한다.
 
 ### 핸드폰에서 접속
 

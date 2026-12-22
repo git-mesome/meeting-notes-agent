@@ -1,12 +1,14 @@
-"""슬랙 봇 대화방으로 보낸 녹음을 받아 회의를 만든다.
+"""슬랙 채널이나 봇 대화방에 올린 녹음을 받아 회의를 만든다.
 
-아이폰 음성 메모에서 공유 → 슬랙 → 회의록 앱으로 녹음을 보내면, 보낸 사람이 올린 회의가 된다. 음성 메모를
-'파일에 저장'하지 않아도 되고, 단축어처럼 사람마다 설정할 것도 없다.
+아이폰 음성 메모에서 공유 → 슬랙 → 녹음 받는 채널로 보내면, 보낸 사람이 올린 회의가 된다. 음성 메모를
+'파일에 저장'하지 않아도 되고, 단축어처럼 사람마다 설정할 것도 없다. 아이폰 슬랙의 공유 화면은 앱 대화방을 고를 수 없어서
+봇을 초대한 채널로 받는다. 컴퓨터에서는 봇 대화방으로 보내도 된다.
 
 - 서버는 Socket Mode로 슬랙에 먼저 연결해 이벤트를 받는다. 슬랙이 서버 주소로 들어올 필요가 없어 사내 서버에서도 된다.
 - 보낸 사람은 로그인할 때 적어 둔 슬랙 멤버 ID로 찾는다(auth/users.py). 사이트에 로그인한 적이 없으면 받지 않는다.
 - 메시지 하나에 녹음을 여럿 담으면 담은 순서대로 이어 회의 하나로 만든다. 웹에서 여럿 올릴 때와 같다.
-- 회의록이 다 되면 같은 대화방으로 알린다(notifications/slack.py).
+- 채널에서는 녹음이 든 메시지에만 스레드로 답한다. 대화나 다른 파일에는 반응하지 않는다.
+- 회의록이 다 되면 올린 사람에게 봇 대화방으로 알린다(notifications/slack.py).
 """
 
 import json
@@ -28,10 +30,21 @@ FILES_INFO = "https://slack.com/api/files.info"
 MAX_BYTES = 1024**3  # 웹으로 올릴 때와 같은 한도(web/routers/jobs.py)
 RETRY_SECONDS = 60  # 슬랙에 연결하지 못하면 이만큼 기다렸다 다시 연결한다.
 SEEN_EVENTS = 500  # 슬랙이 같은 이벤트를 다시 보내면 건너뛰려고 최근 이벤트 ID를 이만큼 기억한다.
-DEFAULT_APP_NAME = "회의록 생성기"
+# 녹음을 보낼 곳. 첫 화면과 봇의 안내에 "음성 메모 공유 버튼 → 슬랙 → {이곳}에 보내면"으로 쓴다.
+DEFAULT_UPLOAD_TO = "회의록 앱을 초대한 채널"
+DM = "im"
+# 봇 대화방, 공개 채널, 비공개 채널. 채널 이벤트는 봇이 들어간 채널에서만 온다.
+CHANNEL_TYPES = {DM, "channel", "group"}
 
-HOW_TO = "아이폰 음성 메모에서 녹음을 열고 공유 버튼 → 슬랙 → 이 앱을 골라 보내면 회의록을 만들어요."
 FAILED = "녹음을 받지 못했어요. 잠시 후 다시 보내 주세요."
+
+
+def file_name(file):
+    return Path(file.get("name") or "녹음").name[:200]
+
+
+def is_recording(file):
+    return Path(file_name(file)).suffix.lower() in ALLOWED_SUFFIXES
 
 
 class DownloadError(Exception):
@@ -67,7 +80,7 @@ def default_download(token, url, target, limit):
 
 class SlackIntake:
     def __init__(
-        self, jobs, users, token, base_url, app_token=None, app_name=DEFAULT_APP_NAME,
+        self, jobs, users, token, base_url, app_token=None, upload_to=DEFAULT_UPLOAD_TO,
         send=default_send, file_info=default_file_info, download=default_download,
     ):
         """token은 봇 토큰, app_token은 Socket Mode로 연결할 앱 토큰이다."""
@@ -76,8 +89,7 @@ class SlackIntake:
         self.token = token
         self.app_token = app_token
         self.base_url = base_url.rstrip("/")
-        # 첫 화면 안내에 쓰는 슬랙 앱 이름. 공유할 때 슬랙에서 이 이름을 찾는다.
-        self.app_name = app_name
+        self.upload_to = upload_to
         self.send = send
         self.file_info = file_info
         self.download = download
@@ -88,42 +100,62 @@ class SlackIntake:
 
     # 이벤트 처리
 
+    @property
+    def how_to(self):
+        return f"아이폰 음성 메모에서 녹음을 열고 공유 버튼 → 슬랙 → {self.upload_to}에 보내면 회의록을 만들어요."
+
     def handle(self, event):
-        """봇 대화방(im)에 사람이 보낸 메시지만 본다. 봇이 보낸 메시지와 고치기·지우기 알림은 건너뛴다."""
-        if event.get("type") != "message" or event.get("channel_type") != "im":
+        """봇 대화방과 봇이 들어간 채널에 사람이 올린 메시지만 본다. 봇이 보낸 메시지와 고치기·지우기 알림은 건너뛴다."""
+        kind = event.get("channel_type")
+        if event.get("type") != "message" or kind not in CHANNEL_TYPES:
             return
         if event.get("bot_id") or event.get("subtype") not in (None, "file_share"):
             return
+        dm = kind == DM
         channel = event.get("channel")
+        # 채널에서는 스레드로 답해 다른 사람의 대화를 가리지 않는다.
+        thread = None if dm else event.get("thread_ts") or event.get("ts")
         files = event.get("files") or []
         if not files:
-            self.reply(channel, HOW_TO)
+            if dm:
+                self.reply(channel, self.how_to)
             return
+        if len(files) > MAX_RECORDINGS:
+            self.reply(channel, f"녹음은 한 회의에 {MAX_RECORDINGS}개까지 보낼 수 있어요.", thread)
+            return
+        try:
+            files = [file if file.get("url_private_download") else self.file_info(self.token, file["id"]) for file in files]
+        except Exception as error:
+            logger.error("슬랙 파일 정보를 받지 못했다: %s %s", type(error).__name__, error)
+            self.reply(channel, FAILED, thread)
+            return
+        if not dm and not any(is_recording(file) for file in files):
+            return  # 채널에 올린 자료나 사진
         owner = self.users.by_slack(event.get("user"))
         if owner is None:
             self.reply(
                 channel,
                 f"누가 보낸 녹음인지 알 수 없어요. 회의록 사이트({self.base_url})에 로그인한 뒤 다시 보내 주세요. "
                 "전에 로그인했다면 로그아웃했다가 다시 로그인해 주세요.",
+                thread,
             )
             return
         try:
             job = self.create(files, owner)
         except AppError as error:
-            self.reply(channel, error.message)
+            self.reply(channel, error.message, thread)
             return
         except Exception as error:
             logger.error("슬랙으로 보낸 녹음을 받지 못했다: %s %s", type(error).__name__, error)
-            self.reply(channel, FAILED)
+            self.reply(channel, FAILED, thread)
             return
         link = f"{self.base_url}/#/jobs/{job['id']}"
-        self.reply(channel, f"녹음을 받았어요. 회의록이 다 되면 여기로 알려 드릴게요: <{link}|{escape(job['name'])}>")
+        where = "여기로" if dm else "DM으로"
+        self.reply(channel, f"녹음을 받았어요. 회의록이 다 되면 {where} 알려 드릴게요: <{link}|{escape(job['name'])}>", thread)
 
     def create(self, files, owner):
-        if len(files) > MAX_RECORDINGS:
-            raise AppError(f"녹음은 한 회의에 {MAX_RECORDINGS}개까지 보낼 수 있어요.")
-        files = [file if file.get("url_private_download") else self.file_info(self.token, file["id"]) for file in files]
-        names = [Path(file.get("name") or "녹음").name[:200] for file in files]
+        """files는 내려받을 주소까지 든 슬랙 파일 정보다."""
+        names = [file_name(file) for file in files]
         suffixes = [Path(name).suffix.lower() for name in names]
         if any(suffix not in ALLOWED_SUFFIXES for suffix in suffixes):
             allowed = ", ".join(sorted(suffix[1:] for suffix in ALLOWED_SUFFIXES))
@@ -144,9 +176,9 @@ class SlackIntake:
             self.jobs.discard(job_id)
             raise
 
-    def reply(self, channel, text):
+    def reply(self, channel, text, thread=None):
         try:
-            self.send(self.token, channel, text)
+            self.send(self.token, channel, text, thread_ts=thread)
         except Exception as error:
             logger.warning("슬랙 답장을 보내지 못했다: %s %s", type(error).__name__, error)
 

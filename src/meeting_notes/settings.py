@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from meeting_notes.auth import OIDC
 from meeting_notes.notifications.slack import SlackNotifier
 from meeting_notes.issues import load_tracker
-from meeting_notes.slack_intake import DEFAULT_APP_NAME, SlackIntake
+from meeting_notes.slack_intake import DEFAULT_UPLOAD_TO, SlackIntake
 
 # 프로젝트 폴더의 company/. 이 파일은 src/meeting_notes/ 안에 있다.
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "company"
@@ -84,7 +84,7 @@ class Company:
         return SlackNotifier(token, users, self.public_url)
 
     def slack_intake(self, jobs, users):
-        """슬랙 알림을 쓰는 서버에 앱 토큰까지 있으면 봇 대화방으로 보낸 녹음을 받는다(slack_intake.py).
+        """슬랙 알림을 쓰는 서버에 앱 토큰까지 있으면 채널과 봇 대화방에 올린 녹음을 받는다(slack_intake.py).
 
         받지 않으면 None이다. 슬랙은 연결이 여럿이면 이벤트를 나눠 보내므로 앱 토큰은 서버의 .env에만 둔다.
         """
@@ -93,8 +93,8 @@ class Company:
         app_token = os.environ.get(settings.get("app_token_env", "SLACK_APP_TOKEN")) if settings else None
         if not token or not app_token or not self.public_url:
             return None
-        name = settings.get("app_name", DEFAULT_APP_NAME)
-        return SlackIntake(jobs, users, token, self.public_url, app_token=app_token, app_name=name)
+        upload_to = settings.get("upload_to", DEFAULT_UPLOAD_TO)
+        return SlackIntake(jobs, users, token, self.public_url, app_token=app_token, upload_to=upload_to)
 
     def tracker(self):
         """[tracker]에 적은 어댑터로 이슈 트래커를 만든다. 설정이 없으면 None."""
