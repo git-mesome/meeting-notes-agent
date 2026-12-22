@@ -140,6 +140,17 @@ def test_channel_reply_goes_to_the_thread_it_came_from(setup):
     assert (channel, thread) == ("C1", "100.0") and text.startswith("누가 보낸 녹음인지 알 수 없어요.")
 
 
+def test_agent_conversation_reply_stays_in_its_thread(setup):
+    """슬랙 앱을 에이전트로 켜면 봇 대화방의 대화가 스레드로 이어진다."""
+    client, slack, tmp_path = setup
+    UserBook(tmp_path).seen({**OWNER, "slack": "U123"})
+    slack.intake.handle(dm(voice_memo(), ts="200.2", thread_ts="200.0"))
+
+    [job] = client.get("/api/jobs").json()
+    link = f"<{BASE}/#/jobs/{job['id']}|새로운 녹음 3.m4a>"
+    assert slack.sent == [("D1", f"녹음을 받았어요. 회의록이 다 되면 여기로 알려 드릴게요: {link}", "200.0")]
+
+
 def test_send_replies_in_thread_only_when_asked(monkeypatch):
     bodies = []
 

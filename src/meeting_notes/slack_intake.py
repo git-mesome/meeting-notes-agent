@@ -113,8 +113,9 @@ class SlackIntake:
             return
         dm = kind == DM
         channel = event.get("channel")
-        # 채널에서는 스레드로 답해 다른 사람의 대화를 가리지 않는다.
-        thread = None if dm else event.get("thread_ts") or event.get("ts")
+        # 채널에서는 스레드로 답해 다른 사람의 대화를 가리지 않는다. 에이전트로 켠 앱의 대화방은 대화가 스레드로
+        # 이어지므로, 스레드에서 온 메시지에는 그 스레드에 답한다.
+        thread = event.get("thread_ts") if dm else event.get("thread_ts") or event.get("ts")
         files = event.get("files") or []
         if not files:
             if dm:
