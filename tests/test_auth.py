@@ -200,12 +200,13 @@ def test_forged_session_is_refused(tmp_path, sso):
         assert client.get("/api/jobs").status_code == 200
 
 
-def test_logout_clears_session_and_ends_sso_session(tmp_path, sso):
+def test_logout_clears_only_this_sites_session(tmp_path, sso):
     with make(tmp_path) as client:
         log_in(client, sso)
         response = client.get("/auth/logout", follow_redirects=False)
-        assert response.headers["location"].startswith(f"{ISSUER}/session/end?")
-        assert "post_logout_redirect_uri=http%3A%2F%2Fmeet.example%3A8000%2F" in response.headers["location"]
+        # SSO의 end_session으로 보내지 않는다. 돌아올 주소를 등록하지 않은 SSO는 오류 화면을 띄운다.
+        assert response.status_code == 200 and "location" not in response.headers
+        assert "로그아웃했어요." in response.text and 'href="/auth/login"' in response.text
         assert client.get("/api/jobs").status_code == 401
 
 

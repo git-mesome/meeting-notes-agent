@@ -98,6 +98,13 @@ def login_callback(request: Request, auth: Auth, users: Users, code: str = "", s
 
 @router.get("/auth/logout")
 def logout(auth: Auth):
-    response = RedirectResponse(auth.logout_url() if auth else "/", status_code=303)
+    """이 사이트의 로그인만 지운다. SSO 로그아웃(end_session)은 하지 않는다.
+
+    SSO는 로그아웃 뒤 돌아올 주소를 등록해야 받아 주는데, 사내 포털처럼 등록할 곳이 없는 SSO도 있다.
+    첫 화면으로 보내면 SSO가 바로 다시 로그인시키므로 로그아웃했다는 화면을 보여 준다.
+    """
+    if auth is None:
+        return RedirectResponse("/", status_code=303)
+    response = login_page("로그아웃했어요.", 200, title="로그아웃")
     response.delete_cookie(SESSION_COOKIE, path="/")
     return response

@@ -41,11 +41,11 @@ def service_worker():
     return FileResponse(STATIC_DIR / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
-def login_page(message, status):
-    """로그인 실패 안내. 인라인 스타일과 스크립트 없이 만들어 보안 정책(CSP)을 지킨다."""
+def login_page(message, status, title="로그인"):
+    """로그인 실패와 로그아웃 안내. 인라인 스타일과 스크립트 없이 만들어 보안 정책(CSP)을 지킨다."""
     body = (
         '<!doctype html><html lang="ko"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1"><title>로그인</title>'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)}</title>'
         '<link rel="stylesheet" href="/static/css/base.css"></head><body><main class="page">'
         f'<p class="page-message">{html.escape(message)}</p>'
         '<p class="page-message"><a href="/auth/login">다시 로그인</a></p></main></body></html>'

@@ -153,7 +153,8 @@ admin_subs = []                            # 모든 회의를 고치고 지우�
 slack_claim = ""                           # 슬랙 멤버 ID가 든 ID 토큰 클레임. 슬랙 완료 알림에 쓴다.
 ```
 
-- SSO에 앱을 등록할 때 redirect URI는 `<PUBLIC_URL>/auth/callback`, 로그아웃 뒤 이동 주소는 `<PUBLIC_URL>/`이다.
+- SSO에 앱을 등록할 때 redirect URI는 `<PUBLIC_URL>/auth/callback`이다.
+- 로그아웃은 이 사이트의 로그인만 지우고 SSO 로그아웃은 하지 않는다. 로그아웃 뒤 돌아올 주소를 등록할 곳이 없는 SSO에서 오류 화면이 떴기 때문이다. SSO에 로그인한 채라면 "다시 로그인"을 누르면 바로 들어온다.
 - authorization code + PKCE(S256)로 로그인하고, ID 토큰의 서명(RS256), 발급자, 대상, 만료, nonce를 확인한다.
 - 로그인 상태는 서버 키로 서명한 쿠키(HttpOnly, SameSite=Lax)에 둔다. 키는 `jobs/session-key`에 있다.
 - 올린 사람은 회의마다 `meta.json`의 `owner`에 남는다. 로그인한 사람은 `jobs/users.json`에 남아 참석자를 고르는 목록이 된다.
@@ -403,7 +404,7 @@ tests/                   pytest, 화면 개발용 가짜 서버
 | `GET` | `/api/templates`, `/api/tracker`, `/api/me` | 양식 목록, 트래커 연동 상태, 로그인한 사용자 |
 | `GET` | `/api/users` | 참석자로 고를 수 있는 사람(로그인한 적이 있는 사람) |
 | `GET`, `POST`, `DELETE` | `/api/upload-key` | 내 업로드 키를 받은 때, 새로 받기(원문은 이때만 준다), 지우기 |
-| `GET` | `/auth/login?next=`, `/auth/callback`, `/auth/logout` | SSO 로그인과 로그아웃 |
+| `GET` | `/auth/login?next=`, `/auth/callback`, `/auth/logout` | SSO 로그인과 이 사이트 로그아웃 |
 | `GET`, `DELETE` | `/api/voices`, `/api/voices/{id}` | 등록한 목소리 목록, 삭제 |
 | `GET`, `POST` | `/api/push/key`, `/subscribe`, `/unsubscribe` | 웹 푸시 |
 

@@ -152,12 +152,3 @@ class OIDC:
         data = self.signer.loads(cookie or "")
         return data if data and "sub" in data else None
 
-    def logout_url(self):
-        try:
-            end = self.discovery().get("end_session_endpoint")
-        except (urllib.error.URLError, OSError):
-            return "/"
-        if not end:
-            return "/"
-        query = urllib.parse.urlencode({"client_id": self.client_id, "post_logout_redirect_uri": f"{self.base_url}/"})
-        return f"{end}?{query}"
