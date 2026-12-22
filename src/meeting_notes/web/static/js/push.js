@@ -43,10 +43,11 @@ export async function turnOnPush() {
 export function pushCard() {
   const card = el("section", { class: "card push-card", hidden: true });
   const show = (title, body, action) => {
+    // replaceChildren은 undefined를 "undefined" 글자로 넣으므로 버튼이 없으면 빼고 넘긴다.
     card.replaceChildren(
       el("div", { class: "push-icon" }, icon("bell")),
       el("div", { class: "push-text" }, el("strong", { text: title }), body ? el("span", { text: body }) : null),
-      action,
+      ...(action ? [action] : []),
     );
     card.hidden = false;
   };
