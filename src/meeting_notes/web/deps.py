@@ -13,6 +13,7 @@ from meeting_notes.issues.service import IssueService
 from meeting_notes.jobs.service import JobService
 from meeting_notes.memory import MemoryBook
 from meeting_notes.notifications.push import PushCenter
+from meeting_notes.slack_intake import SlackIntake
 from meeting_notes.speakers.voices import VoiceBook
 
 
@@ -26,6 +27,7 @@ class Services:
     auth: OIDC | None
     users: UserBook
     upload_keys: UploadKeys
+    slack_intake: SlackIntake | None = None
 
 
 def services(request: Request) -> Services:
@@ -61,6 +63,10 @@ def upload_keys(request: Request) -> UploadKeys:
     return services(request).upload_keys
 
 
+def slack_intake(request: Request) -> SlackIntake | None:
+    return services(request).slack_intake
+
+
 def login(request: Request) -> OIDC | None:
     return services(request).auth
 
@@ -84,5 +90,6 @@ Push = Annotated[PushCenter, Depends(push_center)]
 Users = Annotated[UserBook, Depends(user_book)]
 Keys = Annotated[UploadKeys, Depends(upload_keys)]
 Auth = Annotated[OIDC | None, Depends(login)]
+Intake = Annotated[SlackIntake | None, Depends(slack_intake)]
 User = Annotated[dict | None, Depends(current_user)]
 Admins = Annotated[frozenset, Depends(admin_subs)]

@@ -84,6 +84,7 @@ http://127.0.0.1:8000 을 연다. 첫 녹음을 처리할 때 전사와 화자 �
 | SSO client secret | 로그인할 때 | `[auth]`의 `client_secret_env`가 가리키는 변수 |
 | 트래커 토큰 | 어댑터에 따라 | `company.toml`의 `[tracker]`에서 어댑터가 읽을 변수 이름을 정한다. 예: `JIRA_TOKEN` |
 | `SLACK_BOT_TOKEN` | 슬랙 알림을 쓸 때 | `chat:write` 권한이 있는 슬랙 봇 토큰. 변수 이름은 `[slack]`의 `token_env`로 바꾼다. |
+| `SLACK_APP_TOKEN` | 슬랙으로 녹음을 받을 때 | `connections:write` 권한이 있는 슬랙 앱 토큰(`xapp-`). Socket Mode로 연결한다. 변수 이름은 `[slack]`의 `app_token_env`로 바꾼다. 서버 한 곳에만 둔다. |
 
 ### 회사 폴더
 
@@ -107,6 +108,8 @@ company/
 | `server.frame_ancestors` | `[]` | 이 앱을 iframe으로 띄워도 되는 사이트. 예: 서비스를 iframe으로 여는 사내 포털 `["http://portal.example:3001"]`. 비우면 아무 사이트도 띄우지 못한다. |
 | `auth.*` | 없음 | 사내 SSO 로그인(아래 "로그인") |
 | `slack.token_env` | `"SLACK_BOT_TOKEN"` | 슬랙 완료 알림(아래 "로그인")에 쓸 봇 토큰의 환경 변수 이름. `[slack]`이 없으면 보내지 않는다. |
+| `slack.app_token_env` | `"SLACK_APP_TOKEN"` | 슬랙으로 녹음을 받을 때(아래 "슬랙으로 녹음 받기") 쓸 앱 토큰의 환경 변수 이름 |
+| `slack.app_name` | `"회의록 생성기"` | 첫 화면 안내에 적는 슬랙 앱 이름. 공유할 때 슬랙에서 이 이름을 찾는다. |
 | `spelling` | `"에이아이" = "AI"` | 항상 바꿀 표기. 적은 규칙이 기본값에 더해진다. |
 | `tracker.module` | 없음 | 어댑터 파일 이름(`.py` 제외). `[tracker]`가 없으면 이슈 등록을 끈다. |
 | `tracker.*` | | 나머지 값은 어댑터의 `create(settings)`에 그대로 넘어간다. |
@@ -188,6 +191,23 @@ token_env = "SLACK_BOT_TOKEN"     # .env에 둔 봇 토큰(chat:write)
 - 슬랙 멤버 ID는 로그인할 때 `jobs/users.json`에 적어 둔다. 설정을 켠 뒤에는 한 번 다시 로그인해야 받는다.
 - 올린 사람이 없는 회의(로그인을 켜기 전에 올린 회의)와 SSO가 슬랙 ID를 주지 않는 사람에게는 보내지 않는다.
 - 처리하는 동안 녹음을 더 올렸으면 이어서 처리하고, 다 끝났을 때 한 번만 보낸다.
+
+#### 슬랙으로 녹음 받기
+
+아이폰 음성 메모는 파일 선택 창에 나오지 않아 '파일에 저장'을 한 번 거쳐야 웹에서 고를 수 있다. 이 수고를 덜려고 슬랙 앱 대화방으로 보낸 녹음도 받는다(`slack_intake.py`). 음성 메모에서 녹음을 열고 공유 버튼 → 슬랙 → 회의록 앱을 골라 보내면 보낸 사람이 올린 회의가 되고, 회의록이 다 되면 같은 대화방으로 알린다.
+
+- 서버가 Socket Mode로 슬랙에 먼저 연결해 이벤트를 받는다. 슬랙이 서버로 들어올 주소가 없어도 된다.
+- 보낸 사람은 로그인할 때 적어 둔 슬랙 멤버 ID로 찾는다. 사이트에 로그인한 적이 없거나 슬랙 ID를 받기 전에 로그인한 사람에게는 다시 로그인하라고 답하고 받지 않는다.
+- 메시지 하나에 녹음을 여럿 담으면 담은 순서대로 이어 회의 하나로 만든다. 양식은 일반 회의다.
+- 봇 대화방에서 사람이 보낸 메시지만 본다. 채널에 올린 파일은 받지 않는다.
+- 슬랙은 연결이 여럿이면 이벤트를 나눠 보내므로 앱 토큰은 서버의 `.env`에만 둔다.
+
+슬랙 앱 설정(api.slack.com/apps):
+
+1. Socket Mode를 켜고 `connections:write` 권한으로 앱 토큰(`xapp-`)을 만들어 서버 `.env`의 `SLACK_APP_TOKEN`에 넣는다.
+2. OAuth & Permissions의 Bot Token Scopes에 `im:history`(봇 대화방 메시지 받기)와 `files:read`(녹음 내려받기)를 더하고 앱을 다시 설치한다.
+3. Event Subscriptions를 켜고 Subscribe to bot events에 `message.im`을 넣는다.
+4. App Home에서 Messages Tab을 켜고 "Allow users to send Slash commands and messages from the messages tab"을 고른다.
 
 ### 핸드폰에서 접속
 
@@ -305,6 +325,7 @@ src/meeting_notes/
 ├── llm.py               Claude API 호출(모델, 공통 옵션)
 ├── questions.py         회의 내용 질문
 ├── memory.py            사용자가 확인해 준 사실(다음 회의에 참고)
+├── slack_intake.py      슬랙 봇 대화방으로 보낸 녹음 받기(Socket Mode)
 ├── cli.py               명령줄 도구(meeting-notes)
 ├── web/                 HTTP 계층
 │   ├── routers/         API: jobs, notes, speakers, issues, push, auth
@@ -318,7 +339,7 @@ src/meeting_notes/
 ├── speakers/            화자 이름, 목소리 특징, 목소리 등록과 대조
 ├── issues/              trackers(어댑터 규격), actions, drafting, service
 ├── auth/                oidc(SSO 로그인), session(쿠키 서명), users(로그인한 적 있는 사람), upload_keys(단축어용 키)
-└── notifications/       웹 푸시(VAPID)
+└── notifications/       웹 푸시(VAPID), 슬랙 완료 알림
 company.example/         회사 폴더 예시와 연습용 트래커
 scripts/                 push_all.sh(GitHub·GitLab에 올리기), deploy.sh(GitLab CI의 서버 배포)
 docs/screenshots/        README의 화면(예시 회의로 찍음)

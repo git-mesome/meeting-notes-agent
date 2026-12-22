@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from meeting_notes.auth import FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE, AuthError
 from meeting_notes.errors import AppError
-from meeting_notes.web.deps import Auth, Keys, User, Users
+from meeting_notes.web.deps import Auth, Intake, Keys, User, Users
 from meeting_notes.web.pages import login_page
 
 logger = logging.getLogger(__name__)
@@ -16,9 +16,17 @@ router = APIRouter()
 
 
 @router.get("/api/me")
-def me(auth: Auth, user: User):
-    """sub는 관리자(company.toml [auth]의 admin_subs)로 적을 값을 찾을 때 쓴다."""
-    return {"login": auth is not None, "name": user["name"] if user else None, "sub": user["sub"] if user else None}
+def me(auth: Auth, user: User, intake: Intake):
+    """sub는 관리자(company.toml [auth]의 admin_subs)로 적을 값을 찾을 때 쓴다.
+
+    slack_app은 녹음을 받는 슬랙 앱 이름이다(slack_intake.py). 받지 않으면 None이고, 첫 화면 안내가 바뀐다.
+    """
+    return {
+        "login": auth is not None,
+        "name": user["name"] if user else None,
+        "sub": user["sub"] if user else None,
+        "slack_app": intake.app_name if intake else None,
+    }
 
 
 @router.get("/api/users")

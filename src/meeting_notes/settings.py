@@ -4,7 +4,7 @@
 커밋하지 않는다. 구조와 설정 항목은 company.example/을 본다.
 
     company/
-      company.toml   접속 허용 주소, 로그인(SSO), 슬랙 알림, 표기 규칙, 이슈 트래커 설정
+      company.toml   접속 허용 주소, 로그인(SSO), 슬랙 알림과 녹음 받기, 표기 규칙, 이슈 트래커 설정
       knowledge/     회의록을 쓸 때 참고할 배경 지식(meeting_context.md)과 용어 사전(terms.json)
       glossary.txt   전사할 때 알려 줄 기술 용어
       <어댑터>.py    이슈 트래커 어댑터(meeting_notes.issues.Tracker를 상속한다)
@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from meeting_notes.auth import OIDC
 from meeting_notes.notifications.slack import SlackNotifier
 from meeting_notes.issues import load_tracker
+from meeting_notes.slack_intake import DEFAULT_APP_NAME, SlackIntake
 
 # 프로젝트 폴더의 company/. 이 파일은 src/meeting_notes/ 안에 있다.
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "company"
@@ -81,6 +82,19 @@ class Company:
         if not token or not self.public_url:
             return None
         return SlackNotifier(token, users, self.public_url)
+
+    def slack_intake(self, jobs, users):
+        """슬랙 알림을 쓰는 서버에 앱 토큰까지 있으면 봇 대화방으로 보낸 녹음을 받는다(slack_intake.py).
+
+        받지 않으면 None이다. 슬랙은 연결이 여럿이면 이벤트를 나눠 보내므로 앱 토큰은 서버의 .env에만 둔다.
+        """
+        settings = self.config.get("slack")
+        token = os.environ.get(settings.get("token_env", "SLACK_BOT_TOKEN")) if settings else None
+        app_token = os.environ.get(settings.get("app_token_env", "SLACK_APP_TOKEN")) if settings else None
+        if not token or not app_token or not self.public_url:
+            return None
+        name = settings.get("app_name", DEFAULT_APP_NAME)
+        return SlackIntake(jobs, users, token, self.public_url, app_token=app_token, app_name=name)
 
     def tracker(self):
         """[tracker]에 적은 어댑터로 이슈 트래커를 만든다. 설정이 없으면 None."""
