@@ -242,6 +242,10 @@
   margin-bottom: 0;
 }
 
+.notes li > ul {
+  margin-top: 0.35rem;
+}
+
 .notes li::marker {
   color: var(--muted);
 }

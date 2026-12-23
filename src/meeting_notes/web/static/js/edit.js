@@ -15,7 +15,8 @@ export function inlineText(node) {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
       out += child.textContent;
-    } else if (child.nodeType !== Node.ELEMENT_NODE || child.matches("input, [data-ui]")) {
+    } else if (child.nodeType !== Node.ELEMENT_NODE || child.matches("input, [data-ui], ul, ol")) {
+      // 항목 아래 들여 쓴 목록은 그 항목의 글에 넣지 않고 sectionMarkdown이 따로 적는다.
       continue;
     } else if (child.matches("button.time-ref")) {
       out += `[${child.textContent.trim()}]`;
@@ -44,8 +45,11 @@ export function sectionMarkdown(section, headingLine) {
           const body = text(item.querySelector(".check-text"));
           const note = item.dataset.note ? `${CHECK_NOTE}${item.dataset.note}` : "";
           if (body) lines.push(`- ${item.querySelector("input").checked ? "[x] " : ""}${body}${note}`);
-        } else if (text(item)) {
-          lines.push(`- ${text(item)}`);
+        } else {
+          if (text(item)) lines.push(`- ${text(item)}`);
+          for (const child of item.querySelectorAll(":scope > ul > li")) {
+            if (text(child)) lines.push(`  - ${text(child)}`);
+          }
         }
       }
     } else if (node.matches("ol")) {

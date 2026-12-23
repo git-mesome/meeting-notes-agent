@@ -4,7 +4,7 @@
 커밋하지 않는다. 구조와 설정 항목은 company.example/을 본다.
 
     company/
-      company.toml   접속 허용 주소, 로그인(SSO), 슬랙 알림, 표기 규칙, 이슈 트래커 설정
+      company.toml   접속 허용 주소, 로그인(SSO), 슬랙 알림, 표기 규칙, 회의 양식, 이슈 트래커 설정
       knowledge/     회의록을 쓸 때 참고할 배경 지식(meeting_context.md)과 용어 사전(terms.json)
       glossary.txt   전사할 때 알려 줄 기술 용어
       <어댑터>.py    이슈 트래커 어댑터(meeting_notes.issues.Tracker를 상속한다)
@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from meeting_notes.auth import OIDC
 from meeting_notes.notifications.slack import SlackNotifier
 from meeting_notes.issues import load_tracker
+from meeting_notes.pipeline.templates import company_template
 
 # 프로젝트 폴더의 company/. 이 파일은 src/meeting_notes/ 안에 있다.
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "company"
@@ -63,6 +64,16 @@ class Company:
     @property
     def spelling(self):
         return {**DEFAULT_SPELLING, **self.config.get("spelling", {})}
+
+    @property
+    def templates(self):
+        """회사가 정한 회의 양식([templates.<키>]). 첫 화면의 회의 종류에 기본 양식과 함께 나온다."""
+        return {key: company_template(spec) for key, spec in self.config.get("templates", {}).items()}
+
+    @property
+    def default_template(self):
+        """default = true인 회사 양식. 없으면 None이고 일반 회의를 쓴다."""
+        return next((key for key, spec in self.config.get("templates", {}).items() if spec.get("default")), None)
 
     def auth(self, key_dir):
         """[auth]와 PUBLIC_URL이 모두 있으면 SSO 로그인을 켠다. 서명 키는 결과 폴더(key_dir)에 둔다.

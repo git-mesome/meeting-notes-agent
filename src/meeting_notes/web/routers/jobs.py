@@ -12,7 +12,7 @@ from meeting_notes.errors import AppError, TooLarge
 from meeting_notes.jobs.service import require_template
 from meeting_notes.pipeline.audio import ALLOWED_SUFFIXES, MAX_RECORDINGS
 from meeting_notes.pipeline.documents import MAX_DOCUMENTS_BYTES
-from meeting_notes.pipeline.templates import DEFAULT_TEMPLATE, TEMPLATES
+from meeting_notes.pipeline.templates import catalog, default_template
 from meeting_notes.web.deps import Jobs, User, Users
 from meeting_notes.web.schemas import AccessUpdate
 
@@ -73,9 +73,11 @@ def content_type(request):
 
 @router.get("/templates")
 def list_templates():
+    """default는 첫 화면에서 처음 골라 두는 양식이다(company.toml의 회사 양식)."""
+    chosen = default_template()
     return [
-        {"key": key, "label": template["label"], "description": template["description"]}
-        for key, template in TEMPLATES.items()
+        {"key": key, "label": template["label"], "description": template["description"], "default": key == chosen}
+        for key, template in catalog().items()
     ]
 
 
@@ -90,7 +92,7 @@ async def create_job(request: Request, jobs: Jobs, user: User):
 
     양식에 녹음을 여럿 담으면 담은 순서대로 이어 회의 하나로 만든다. 1GB는 모두 합친 크기다.
     """
-    template = request.query_params.get("template", DEFAULT_TEMPLATE)
+    template = request.query_params.get("template") or default_template()
     require_template(template)
     job_id, job_dir = jobs.new_job_dir()
     uploads = []

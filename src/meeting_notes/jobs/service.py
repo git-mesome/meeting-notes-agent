@@ -13,7 +13,7 @@ from pathlib import Path
 from meeting_notes.errors import AppError, Conflict, NotFound, TooLarge, Upstream
 from meeting_notes.jobs.access import EDIT, MANAGE, VIEW, access, require
 from meeting_notes.jobs.search import plain_text, search_pattern, snippet
-from meeting_notes.jobs.share import render_share_html
+from meeting_notes.jobs.share import copy_markdown, render_share_html
 from meeting_notes.jobs.store import ACTIVE_STATUSES, now
 from meeting_notes.jobs.views import public_jobs
 from meeting_notes.pipeline.audio import PARTS_DIR, find_audio, probe_duration
@@ -27,7 +27,7 @@ from meeting_notes.pipeline.documents import (
 from meeting_notes.pipeline.notes import notes_title
 from meeting_notes.pipeline.recordings import stage_recording
 from meeting_notes.pipeline.spelling import fix_spelling
-from meeting_notes.pipeline.templates import DEFAULT_TEMPLATE, TEMPLATES
+from meeting_notes.pipeline.templates import DEFAULT_TEMPLATE, catalog
 from meeting_notes.pipeline.turns import format_transcript
 from meeting_notes.speakers.embeddings import load_embeddings
 from meeting_notes.speakers.names import FORBIDDEN_NAME_CHARS, SPEAKER_LABEL, apply_speaker_names, speaker_list
@@ -47,7 +47,7 @@ DOCUMENTS_READ_STATUSES = ("writing", "done")
 
 
 def require_template(template):
-    if template not in TEMPLATES:
+    if template not in catalog():
         raise AppError("없는 양식이에요.")
 
 
@@ -131,6 +131,9 @@ class JobService:
             view["speakers"] = self.speakers(job, view["turns"])
             view["edited"] = (job_dir / "notes.draft.md").exists()
             view["template"] = job.get("template", DEFAULT_TEMPLATE)
+            # 마크다운 복사는 HTTP 주소에서 클립보드 대신 쓰는 방법이 사용자가 누른 그 순간에만 되므로 미리 만들어 둔다.
+            body_only = catalog().get(view["template"], {}).get("copy_body_only", False)
+            view["copy_text"] = copy_markdown(apply_speaker_names(view["notes"], view["speakers"]), body_only)
             view["questions"] = self.questions(job_id)
             view["issues"] = self.issue_links(job.get("issues") or [])
             view["documents_pending"] = bool(job.get("documents_pending"))

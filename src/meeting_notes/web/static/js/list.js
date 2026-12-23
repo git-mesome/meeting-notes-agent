@@ -10,6 +10,7 @@ import { button, el, icon, meter, openSheet, toast } from "./ui.js";
 /* 목록 */
 
 export function templateChips(templates) {
+  state.selectedTemplate ??= (templates.find((template) => template.default) || templates[0]).key;
   const chips = templates.map((template) =>
     el("button", {
       class: "chip",

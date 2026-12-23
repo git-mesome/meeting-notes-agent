@@ -5,7 +5,7 @@ import { route } from "./router.js";
 import { renderEditor } from "./notes.js";
 import { pickRecording } from "./recordings.js";
 import { deleteJob } from "./screen.js";
-import { confirmSheet, el, icon, openSheet, toast } from "./ui.js";
+import { confirmSheet, copyText, el, icon, openSheet, toast } from "./ui.js";
 
 export async function openTemplateMenu(job) {
   let templates;
@@ -77,6 +77,8 @@ export function openMoreMenu(job, { onDocuments, onPeople }) {
           : null,
         can.manage && job.login ? item("people", "참석자와 공개 범위", then(onPeople)) : null,
         can.edit ? item("pencil", "마크다운으로 전체 수정", then(() => renderEditor(job))) : null,
+        // 회사 양식이면 제목, 액션 아이템, 확인 필요를 뺀 회사 양식만 복사한다(jobs/share.py의 copy_markdown).
+        job.copy_text ? item("copy", "마크다운 복사", then(() => copyText(job.copy_text, "마크다운 복사"))) : null,
         el(
           "a",
           { class: "sheet-item", href: `/api/jobs/${job.id}/download`, onclick: close },

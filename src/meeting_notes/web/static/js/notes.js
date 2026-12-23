@@ -182,6 +182,14 @@ export function renderNotes(markdown, onTime, { onCheck } = {}) {
   };
   for (let index = 0; index < lines.length; index += 1) {
     const trimmed = lines[index].trim();
+    // 한 단계 들여 쓴 "- " 항목은 바로 앞 항목 아래 목록으로 넣는다(예: 유지보수 → 3.0 → 고객사).
+    const nested = /^(\t| {2,})- /.test(lines[index]) && list?.lastElementChild && !list.lastElementChild.matches(".check-item");
+    if (nested) {
+      const owner = list.lastElementChild;
+      const sub = owner.querySelector(":scope > ul") || owner.appendChild(el("ul"));
+      sub.append(el("li", {}, ...inline(trimmed.slice(2), onTime)));
+      continue;
+    }
     if (!trimmed.startsWith("- ")) list = null;
     if (!/^\d+\.\s/.test(trimmed)) ordered = null;
     if (!trimmed || trimmed.startsWith("# ")) continue;

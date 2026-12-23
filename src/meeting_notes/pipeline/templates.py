@@ -108,8 +108,50 @@ DOCUMENT_RULES = """회의 자료 규칙:
 - 자료와 발언이 다르면 발언을 따른다. 결정, 담당, 기한, 숫자가 달라지는 차이는 확인 필요에 적는다."""
 
 
+# 회사 양식(company.toml [templates.<키>])은 회사가 정한 절을 본문으로 쓴다. 앞뒤의 제목, 액션 아이템, 확인 필요는
+# 목록 제목, 이슈 등록, 확인 표시에 쓰므로 화면에는 두고, 마크다운 복사에서는 빼서 회사 양식만 남긴다(jobs/share.py).
+COMPANY_BODY_RULES = """본문 규칙:
+- 제목과 액션 아이템 사이의 절, 항목 이름, 순서, 들여쓰기는 위 형식 그대로 쓴다. 절이나 항목을 더하거나 빼지 않는다.
+- 위 형식에 항목마다 적힌 문구는 회의에서 다루지 않았을 때 쓰는 문구다. 다룬 항목만 그 문구 대신 내용을 쓴다.
+- 내용이 한 줄이면 "항목: 내용"으로, 여러 줄이면 항목 아래에 한 단계 들여 쓴 목록으로 쓴다.
+- 어느 항목에도 맞지 않는 내용은 마지막 절에 쓴다."""
+
+
+def company_template(spec):
+    """company.toml의 [templates.<키>] 하나를 양식으로 만든다. format에는 회사가 정한 절만 적는다."""
+    return {
+        "label": spec["label"],
+        "description": spec.get("description", ""),
+        "format": f"""# 회의록: <회의 주제>
+
+{spec["format"].strip()}
+{ACTIONS}
+{CHECKS}
+
+{COMPANY_BODY_RULES}""",
+        "copy_body_only": True,
+    }
+
+
+def catalog():
+    """회사 양식을 앞에 두고 기본 양식을 잇는다. 키가 같으면 회사 양식을 쓴다."""
+    from meeting_notes import settings
+
+    company = settings.current().templates
+    return {**company, **{key: value for key, value in TEMPLATES.items() if key not in company}}
+
+
+def default_template():
+    """처음 골라 두는 양식. 단축어처럼 양식을 고르지 않고 올린 녹음에도 쓴다."""
+    from meeting_notes import settings
+
+    return settings.current().default_template or DEFAULT_TEMPLATE
+
+
 def system_prompt(template=DEFAULT_TEMPLATE, max_chars=None, documents=False):
-    prompt = f"{COMMON_RULES}\n{TEMPLATES[template]['format']}"
+    # 회사 양식을 company.toml에서 지운 뒤 그 양식의 회의를 다시 처리하면 일반 회의로 쓴다.
+    chosen = catalog().get(template) or TEMPLATES[DEFAULT_TEMPLATE]
+    prompt = f"{COMMON_RULES}\n{chosen['format']}"
     if documents:
         prompt += f"\n\n{DOCUMENT_RULES}"
     if max_chars:

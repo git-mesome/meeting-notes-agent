@@ -13,14 +13,14 @@ from meeting_notes import settings
 from meeting_notes.pipeline.documents import DOCUMENT_TYPES
 from meeting_notes.pipeline.knowledge import load_glossary
 from meeting_notes.pipeline.process import process_audio
-from meeting_notes.pipeline.templates import DEFAULT_TEMPLATE, TEMPLATES
+from meeting_notes.pipeline.templates import catalog, default_template
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("audio", type=Path)
     parser.add_argument("--glossary", type=Path, help="한 줄에 용어 하나씩 적은 파일. 없으면 회사 폴더의 glossary.txt")
-    parser.add_argument("--template", choices=sorted(TEMPLATES), default=DEFAULT_TEMPLATE, help="회의 유형별 양식")
+    parser.add_argument("--template", choices=sorted(catalog()), default=default_template(), help="회의 유형별 양식(회사 양식 포함)")
     parser.add_argument(
         "--document", type=Path, action="append", default=[], help="회의에서 함께 본 자료(PDF, 이미지, 텍스트, HTML). 여러 번 쓸 수 있다"
     )

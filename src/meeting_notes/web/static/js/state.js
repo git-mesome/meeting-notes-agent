@@ -14,5 +14,5 @@ export const state = {
   unsaved: false, // 회의록 수정 중 저장하지 않은 내용
   templatesCache: null,
   trackerCache: null,
-  selectedTemplate: "general",
+  selectedTemplate: null, // 고르기 전에는 서버가 정한 기본 양식(company.toml의 회사 양식)
 };

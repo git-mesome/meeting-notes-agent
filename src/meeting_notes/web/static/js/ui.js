@@ -22,6 +22,7 @@ export const ICONS = {
   stop: "M7 7h10v10H7z",
   alert: "M12 8v5m0 3.5h.01M12 3l9.5 17h-19z",
   phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
+  copy: "M9 9h10v11H9zM15 9V4H5v11h4",
 };
 export const PLAY_ICON = "M7 4l13 8-13 8z";
 export const PAUSE_ICON = "M6 4h4v16H6zM14 4h4v16h-4z";
@@ -117,6 +118,43 @@ export function confirmSheet({ title, body, action, danger = false }) {
     ]);
     sheet.addEventListener("close", () => resolve(result));
   });
+}
+
+/* 글을 클립보드에 담는다. HTTP 주소에서는 navigator.clipboard가 없어 숨긴 글 상자를 골라 복사한다.
+   사용자가 누른 그 순간에만 되므로 복사할 글은 미리 만들어 두고 부른다. 안 되면 글을 띄워 직접 고르게 한다. */
+export function copyText(text, title = "복사") {
+  const done = () => toast("복사했어요");
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done, () => showForCopy(text, title));
+    return;
+  }
+  const area = el("textarea", { class: "copy-buffer", readonly: true, "aria-hidden": "true" });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  area.setSelectionRange(0, text.length);
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  area.remove();
+  if (copied) done();
+  else showForCopy(text, title);
+}
+
+function showForCopy(text, title) {
+  const area = el("textarea", { class: "text-input copy-area", readonly: true, rows: 12, "aria-label": title });
+  area.value = text;
+  openSheet((close) => [
+    el("h2", { text: title }),
+    el("p", { text: "자동으로 복사하지 못했어요. 글을 모두 골라 복사해 주세요." }),
+    area,
+    el("div", { class: "sheet-actions" }, button("닫기", { onclick: close })),
+  ]);
+  area.focus();
+  area.select();
 }
 
 export function meter(fraction) {

@@ -16,6 +16,8 @@ FONT_URL = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/v
 # 공유본에서 빼는 절과 표 열
 HIDDEN_SECTIONS = ("확인 필요",)
 HIDDEN_COLUMNS = ("근거",)
+# 회사 양식을 복사할 때 더 빼는 절. 앱이 이슈 등록에 쓰려고 회사 양식 뒤에 붙인 절이다(pipeline/templates.py).
+APP_SECTIONS = ("액션 아이템",)
 
 STYLE = """
 body { margin: 0; background: #f2f4f6; color: #333d4b; font: 16px/1.7 "Pretendard Variable", Pretendard, -apple-system,
@@ -62,16 +64,30 @@ def render_table(lines):
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
+def render_list(tag, items):
+    """items는 (들여 썼는지, 글) 목록이다. 들여 쓴 항목은 바로 앞 항목 아래 목록으로 넣는다."""
+    tops = []
+    for nested, text in items:
+        if nested and tops:
+            tops[-1][1].append(text)
+        else:
+            tops.append((text, []))
+
+    def item(text, children):
+        sub = "<ul>" + "".join(f"<li>{inline(child)}</li>" for child in children) + "</ul>" if children else ""
+        return f"<li>{inline(text)}{sub}</li>"
+
+    return f"<{tag}>" + "".join(item(text, children) for text, children in tops) + f"</{tag}>"
+
+
 def render_body(markdown):
-    """회의록에 쓰는 마크다운(제목, 목록, 표, 굵게)만 HTML로 바꾼다."""
+    """회의록에 쓰는 마크다운(제목, 한 단계 들여 쓴 목록, 표, 굵게)만 HTML로 바꾼다."""
     out, block, kind = [], [], None
 
     def flush():
         nonlocal block, kind
-        if kind == "ul":
-            out.append("<ul>" + "".join(f"<li>{inline(item)}</li>" for item in block) + "</ul>")
-        elif kind == "ol":
-            out.append("<ol>" + "".join(f"<li>{inline(item)}</li>" for item in block) + "</ol>")
+        if kind in ("ul", "ol"):
+            out.append(render_list(kind, block))
         elif kind == "table":
             out.append(render_table(block))
         block, kind = [], None
@@ -87,11 +103,14 @@ def render_body(markdown):
         bullet = re.match(r"^[-*]\s+(.*)", line)
         number = re.match(r"^\d+[.)]\s+(.*)", line)
         if bullet or number:
+            spaced = raw.expandtabs(4)
+            nested = len(spaced) - len(spaced.lstrip()) >= 2
             wanted = "ul" if bullet else "ol"
-            if kind != wanted:
+            # 들여 쓴 항목은 앞 목록이 번호 목록이어도 그 항목 아래에 붙인다.
+            if kind != wanted and not (nested and kind in ("ul", "ol")):
                 flush()
-            kind = wanted
-            block.append((bullet or number).group(1))
+                kind = wanted
+            block.append((nested, (bullet or number).group(1)))
             continue
         flush()
         if not line:
@@ -117,6 +136,39 @@ def share_sections(notes):
             continue
         kept.append(section)
     return kept
+
+
+def drop_columns(table):
+    """마크다운 표에서 공유하지 않는 열(근거)을 뺀다."""
+    rows = [cells(line) for line in table]
+    keep = [index for index, name in enumerate(rows[0]) if name not in HIDDEN_COLUMNS]
+    return ["| " + " | ".join(row[index] if index < len(row) else "" for index in keep) + " |" for row in rows]
+
+
+def copy_markdown(notes, body_only=False):
+    """다른 곳에 붙여 넣을 마크다운. 공유본처럼 근거 시각, 근거 열, 확인 필요를 뺀다.
+
+    body_only면(회사 양식) 제목과 액션 아이템도 빼서 회사가 정한 절만 남긴다. 화면에는 그대로 둔다.
+    """
+    hidden = HIDDEN_SECTIONS + (APP_SECTIONS if body_only else ())
+    kept = []
+    for section in re.split(r"^(?=## )", TIME_REF.sub("", notes), flags=re.M):
+        heading = section.split("\n", 1)[0].removeprefix("## ").strip()
+        if section.startswith("## ") and heading.startswith(hidden):
+            continue
+        if not section.startswith("## ") and body_only:
+            continue
+        kept.append(section)
+    lines, table = [], []
+    for line in "".join(kept).splitlines() + [""]:
+        if line.strip().startswith("|"):
+            table.append(line)
+            continue
+        if table:
+            lines.extend(drop_columns(table))
+            table = []
+        lines.append(line.rstrip())
+    return "\n".join(lines).strip() + "\n"
 
 
 def render_share_html(title, created_at, duration_seconds, confirmed, notes):
