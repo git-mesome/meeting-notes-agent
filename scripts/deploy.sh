@@ -23,6 +23,8 @@ rm -rf app.next company.next
 mkdir app.next
 git -C "$SOURCE" archive HEAD -- . ':(exclude)company' | tar -x -C app.next
 cp -p app/.env app.next/.env
+# 앱이 더 이상 읽지 않는 비밀값은 새 앱의 .env에 옮기지 않는다. SLACK_APP_TOKEN: 슬랙으로 녹음 받기를 뺐다(e6b0be7).
+sed -i -E '/^(SLACK_APP_TOKEN)=/d' app.next/.env
 docker build -t "$IMAGE:next" app.next
 if [ -d "$SOURCE/company" ]; then
   rsync -a --delete --exclude .git "$SOURCE/company/" company.next/
