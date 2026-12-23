@@ -38,7 +38,7 @@ export function renderWaiting(job) {
     const documentsLine = el("p", { class: "note", text: documentsText(job) });
     content.append(
       documentsLine,
-      el("p", { class: "note", text: "이 화면을 닫아도 괜찮아요. 끝날 때까지 노트북만 켜 두세요." }),
+      el("p", { class: "note", text: "이 화면을 닫아도 괜찮아요. 서버에서 계속 처리해요." }),
     );
     const attach = button("회의 자료 붙이기", {
       iconName: "upload",

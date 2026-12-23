@@ -48,7 +48,7 @@ export function uploadFiles(path, files, onProgress) {
         reject(new ApiError(typeof detail === "string" ? detail : "파일을 올리지 못했어요. 다시 시도해 주세요."));
       }
     });
-    request.addEventListener("error", () => reject(new ApiError("연결이 끊겼어요. 노트북이 켜져 있는지 확인해 주세요.")));
+    request.addEventListener("error", () => reject(new ApiError("연결이 끊겼어요. 네트워크 연결을 확인한 뒤 다시 올려 주세요.")));
     const form = new FormData();
     for (const file of files) form.append("file", file);
     request.send(form);

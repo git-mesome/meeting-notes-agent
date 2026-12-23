@@ -47,7 +47,7 @@ export async function route() {
     if (error instanceof ApiError) {
       showError(error.message);
     } else {
-      showError("노트북에 연결할 수 없어요. 노트북과 Tailscale이 켜져 있는지 확인한 뒤 새로고침해 주세요.");
+      showError("서버에 연결할 수 없어요. 네트워크 연결을 확인한 뒤 새로고침해 주세요.");
     }
   }
 }
