@@ -73,11 +73,10 @@ def create_app(
     draft=default_draft,
     auth="company",
     slack="company",
-    slack_intake="company",
 ):
     """process, transcribe, answer, draft는 녹음 처리와 Claude 호출을 맡는다. 테스트에서는 가짜를 넘긴다.
 
-    tracker, auth, slack, slack_intake를 "company"로 두면 회사 폴더의 설정으로 만든다.
+    tracker, auth, slack을 "company"로 두면 회사 폴더의 설정으로 만든다.
     """
     company = settings.current()
     tracker = company.tracker() if tracker == "company" else tracker
@@ -92,7 +91,6 @@ def create_app(
     upload_keys = UploadKeys(data_dir)
     worker = Worker(store, process, voices, push_center, transcribe, slack)
     job_service = JobService(store, worker, voices, answer, issue_links=link_issues(tracker), memory=memory)
-    slack_intake = company.slack_intake(job_service, users) if slack_intake == "company" else slack_intake
     services = Services(
         jobs=job_service,
         issues=IssueService(tracker, job_service, draft),
@@ -102,18 +100,13 @@ def create_app(
         auth=auth,
         users=users,
         upload_keys=upload_keys,
-        slack_intake=slack_intake,
     )
 
     @asynccontextmanager
     async def lifespan(_app):
         job_service.requeue_interrupted()
         worker.start()
-        if slack_intake:
-            slack_intake.start()
         yield
-        if slack_intake:
-            slack_intake.stop()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.services = services

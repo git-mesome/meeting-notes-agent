@@ -45,15 +45,6 @@ class UserBook:
             entry = self._load().get(str(sub))
         return entry.get("slack") if entry else None
 
-    def by_slack(self, member):
-        """슬랙 멤버 ID로 찾은 사람({sub, name}). 슬랙으로 보낸 녹음의 주인을 정할 때 쓴다(slack_intake.py)."""
-        with self.lock:
-            users = self._load()
-        return next(
-            ({"sub": sub, "name": entry["name"]} for sub, entry in users.items() if member and entry.get("slack") == member),
-            None,
-        )
-
     def list(self):
         with self.lock:
             users = self._load()
