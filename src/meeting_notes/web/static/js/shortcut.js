@@ -95,6 +95,7 @@ export async function renderShortcut(fresh = null) {
     el("li", {}, "'URL 콘텐츠 가져오기' 동작을 넣고 URL에 아래 주소를 넣어요.", copyField(`${location.origin}/api/jobs`, "올릴 주소")),
     el("li", { text: "방법은 POST, 요청 본문은 '파일'로 바꾸고 파일에 '단축어 입력'을 넣어요." }),
     me.login ? el("li", { text: "헤더를 하나 추가해 키에 Authorization, 값에 위에서 받은 업로드 키를 넣어요." }) : null,
+    el("li", { text: "맨 아래에 '결과 보기' 동작을 넣어요. 올라가지 않으면 무엇을 고치면 되는지 여기에 떠요." }),
     el("li", { text: "음성 메모에서 녹음을 열고 공유 버튼을 눌러 만든 단축어를 고르면 올라가요." }),
   ];
   page.append(

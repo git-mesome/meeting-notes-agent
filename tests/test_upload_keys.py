@@ -71,6 +71,25 @@ def test_key_only_uploads(site, tone):
     assert from_shortcut(shortcut, tone, "mn_fake").status_code == 401
 
 
+def test_shortcut_with_wrong_url_or_method_is_told_what_to_fix(site, tone):
+    """단축어는 '결과 보기'로 응답 본문을 보여 주므로 무엇이 틀렸는지 적는다. 웹 화면의 401은 그대로 둔다."""
+    key = site(OWNER).post("/api/upload-key").json()["key"]
+    shortcut = site()
+    headers = {"Content-Type": "audio/x-m4a", "Authorization": f"Bearer {key}"}
+
+    for path in ("/api/jobs/", "/api/jobs%20", "/api/Jobs", "/api/upload"):
+        detail = shortcut.post(path, content=tone, headers=headers).json()["detail"]
+        assert "URL이 올리기 주소와 달라요" in detail and "받은 주소는 '/api/" in detail
+    # 키를 넣지 않았어도 올리기 주소와 거의 같으면 알린다.
+    assert "URL이" in shortcut.post("/api/jobs/", content=tone).json()["detail"]
+    assert "POST로 바꿔" in shortcut.get("/api/jobs", headers=headers).json()["detail"]
+    assert "지금은 GET" in shortcut.get("/api/jobs/latest/recordings", headers=headers).json()["detail"]
+
+    # 웹 화면이 로그인이 풀린 채 부르는 요청은 예전 그대로다.
+    assert shortcut.get("/api/jobs").json()["detail"] == "로그인이 필요해요."
+    assert shortcut.post("/api/jobs/abc/retry").json()["detail"] == "로그인이 필요해요."
+
+
 def test_new_key_replaces_old_and_revoke_removes_it(site, tone):
     first = site(OWNER).post("/api/upload-key").json()["key"]
     second = site(OWNER).post("/api/upload-key").json()["key"]

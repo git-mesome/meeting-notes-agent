@@ -43,6 +43,23 @@ def key_user(request, keys):
     return keys.user(key.strip()) if scheme.lower() == "bearer" else None
 
 
+def shortcut_mistake(request):
+    """단축어 설정이 조금 틀려 올리기 경로로 오지 않은 요청이면 무엇을 고칠지 알린다. 단축어가 아니면 None.
+
+    웹 화면은 401의 본문을 쓰지 않고 로그인 화면으로 보내므로 이 글은 단축어의 '결과 보기'에만 보인다.
+    """
+    path = request.url.path
+    typo = path not in UPLOAD_PATHS and path.strip().rstrip("/").lower() in UPLOAD_PATHS
+    if not typo and not request.headers.get("authorization"):
+        return None
+    if path not in UPLOAD_PATHS:
+        return (
+            f"단축어의 URL이 올리기 주소와 달라요. 받은 주소는 '{path}'예요. "
+            "회의록 사이트의 '아이폰 단축어' 화면에서 주소를 복사해, 끝에 빈칸이나 /가 붙지 않게 넣어 주세요."
+        )
+    return f"단축어의 방법을 POST로 바꿔 주세요. 지금은 {request.method}로 보냈어요."
+
+
 def install(app, auth, allowed_hosts, keys, frame_ancestors=()):
     """허용한 Host만 받고, 다른 사이트의 쓰기 요청과 로그인하지 않은 요청을 막고, 보안 헤더를 붙인다."""
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
@@ -60,7 +77,7 @@ def install(app, auth, allowed_hosts, keys, frame_ancestors=()):
             if path in UPLOAD_PATHS and request.method == "POST":
                 response = JSONResponse({"detail": UPLOAD_KEY_NEEDED}, status_code=401)
             elif path.startswith("/api/"):
-                response = JSONResponse({"detail": "로그인이 필요해요."}, status_code=401)
+                response = JSONResponse({"detail": shortcut_mistake(request) or "로그인이 필요해요."}, status_code=401)
             else:
                 response = RedirectResponse(f"/auth/login?next={quote(path)}", status_code=303)
         else:
