@@ -118,7 +118,8 @@ COMPANY_BODY_RULES = """본문 규칙:
 
 
 def company_template(spec):
-    """company.toml의 [templates.<키>] 하나를 양식으로 만든다. format에는 회사가 정한 절만 적는다."""
+    """company.toml의 [templates.<키>] 하나를 양식으로 만든다. format에는 회사가 정한 절만, rules에는 그 양식에만 더할 본문 규칙을 적는다."""
+    rules = "\n".join(filter(None, [COMPANY_BODY_RULES, spec.get("rules", "").strip()]))
     return {
         "label": spec["label"],
         "description": spec.get("description", ""),
@@ -128,7 +129,7 @@ def company_template(spec):
 {ACTIONS}
 {CHECKS}
 
-{COMPANY_BODY_RULES}""",
+{rules}""",
         "copy_body_only": True,
     }
 

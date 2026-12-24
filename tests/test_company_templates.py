@@ -29,6 +29,9 @@ format = """
 ## 공통/기타
 - 도구: 금일 언급 없음
 """
+rules = """
+- 내용 줄마다 끝에 맡은 사람을 "@이름"으로 붙인다. 예: "- 배포 일정 확정 @홍길동"
+"""
 '''
 
 TEAM_NOTES = """# 회의록: 팀 회의
@@ -73,6 +76,9 @@ def test_company_template_joins_catalog_as_default(company):
     assert prompt.index("# 회의록: <회의 주제>") < prompt.index("## 제품 A") < prompt.index("## 액션 아이템")
     assert "  - 고객사 가: 금일 언급 없음" in prompt and "## 확인 필요" in prompt
     assert "다룬 항목만 그 문구 대신 내용을 쓴다" in prompt
+    # 이 양식에만 더한 규칙은 앱이 정한 본문 규칙 뒤에 붙는다.
+    assert prompt.index("다룬 항목만 그 문구 대신 내용을 쓴다") < prompt.index('"@이름"으로 붙인다')
+    assert prompt.endswith('예: "- 배포 일정 확정 @홍길동"')
 
 
 def test_without_company_templates_general_stays_default():
