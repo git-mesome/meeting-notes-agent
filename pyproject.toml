@@ -1,6 +1,6 @@
 [project]
 name = "meeting-notes-agent"
-version = "0.1.0"
+version = "1.2.0"
 description = "무료 STT 모델 기반 사내 회의록 자동 정리 에이전트"
 requires-python = ">=3.12,<3.13"
 dependencies = [
