@@ -21,12 +21,15 @@ JOINED_AUDIO = "audio.m4a"
 NORMALIZE_FILTER = "highpass=f=80,dynaudnorm=f=150:g=15:p=0.95:m=30"
 
 
-def probe_duration(audio):
-    """오디오 길이를 초 단위로 돌려준다. 오디오로 읽을 수 없으면 AppError를 낸다."""
+UNREADABLE = "오디오를 읽을 수 없는 파일이에요. 녹음 파일을 다시 올려 주세요."
+
+
+def probe_format(audio):
+    """오디오의 형식 정보(format_name, 있으면 duration)를 돌려준다. 오디오로 읽을 수 없으면 AppError를 낸다."""
     result = subprocess.run(
         [
             "ffprobe", "-v", "error", "-select_streams", "a",
-            "-show_entries", "stream=codec_type:format=duration", "-of", "json", str(audio),
+            "-show_entries", "stream=codec_type:format=format_name,duration", "-of", "json", str(audio),
         ],
         capture_output=True,
         text=True,
@@ -35,9 +38,38 @@ def probe_duration(audio):
         info = json.loads(result.stdout)
         if result.returncode != 0 or not info["streams"]:
             raise ValueError
-        return float(info["format"]["duration"])
+        return info["format"]
     except (json.JSONDecodeError, KeyError, ValueError) as error:
-        raise AppError("오디오를 읽을 수 없는 파일이에요. 녹음 파일을 다시 올려 주세요.") from error
+        raise AppError(UNREADABLE) from error
+
+
+def probe_duration(audio):
+    """오디오 길이를 초 단위로 돌려준다. 오디오로 읽을 수 없거나 길이가 적혀 있지 않으면 AppError를 낸다."""
+    duration = probe_format(audio).get("duration")
+    if duration is None:
+        raise AppError(UNREADABLE)
+    return float(duration)
+
+
+def accept_upload(audio):
+    """올라온 녹음의 길이를 잰다.
+
+    브라우저 녹음기(MediaRecorder)가 만든 webm에는 길이와 탐색 표가 적혀 있지 않다. 그대로 두면 길이를 잴 수 없고
+    재생 화면에서 근거 시각으로 옮겨 가지 못하므로, 소리는 그대로 두고 다시 싸서(-c copy) 적는다.
+    """
+    info = probe_format(audio)
+    if info.get("duration") is None and "webm" in info.get("format_name", ""):
+        repacked = audio.with_name(f"{audio.name}.repack")
+        result = subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-i", str(audio), "-map", "0:a", "-c", "copy", "-f", "webm", str(repacked)],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            repacked.unlink(missing_ok=True)
+            raise AppError(UNREADABLE)
+        os.replace(repacked, audio)
+    return probe_duration(audio)
 
 
 def find_audio(job_dir):

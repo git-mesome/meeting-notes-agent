@@ -16,7 +16,7 @@ from meeting_notes.jobs.search import plain_text, search_pattern, snippet
 from meeting_notes.jobs.share import copy_markdown, render_share_html
 from meeting_notes.jobs.store import ACTIVE_STATUSES, now
 from meeting_notes.jobs.views import public_jobs
-from meeting_notes.pipeline.audio import PARTS_DIR, find_audio, probe_duration
+from meeting_notes.pipeline.audio import PARTS_DIR, accept_upload, find_audio
 from meeting_notes.pipeline.documents import (
     DOCUMENT_TYPES,
     DOCUMENTS_DIR,
@@ -217,7 +217,7 @@ class JobService:
             targets = [job_dir / PARTS_DIR / f"{number}{suffix}" for number, (suffix, _) in enumerate(uploads, 1)]
         for (_, incoming), target in zip(uploads, targets):
             os.replace(incoming, target)
-        duration = sum(probe_duration(target) for target in targets)
+        duration = sum(accept_upload(target) for target in targets)
         self.store.write(
             {
                 "id": job_id,
@@ -267,7 +267,7 @@ class JobService:
         앞 녹음의 화자 라벨은 그대로라 정해 둔 화자 이름도 그대로 둔다.
         """
         self.get(job_id, EDIT)
-        duration = probe_duration(incoming)
+        duration = accept_upload(incoming)
         job_dir = self.store.path(job_id)
         # 처리가 끝나는 것과 엇갈리면 받아 둔 녹음이 처리되지 않으므로, 처리하는 쪽과 같은 잠금 안에서 상태를 읽고 받아 둔다.
         with self.worker.lock:
